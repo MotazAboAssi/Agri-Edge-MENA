@@ -108,40 +108,57 @@ def render_language_toggle(lang: Language) -> None:
         st.rerun()
 
 
-def render_footer_nav(lang: Language, *, show_back: bool = True, show_skip: bool = False, next_label: str | None = None, next_disabled: bool = False) -> None:
-    st.markdown("---")
-    cols = st.columns(3)
-    back_label = f"← {t('back', lang)}" if not is_rtl(lang) else f"{t('back', lang)} →"
+def render_footer_nav(lang: Language, *, show_back: bool = True, show_skip: bool = False, next_label: str | None = None, next_disabled: bool = False, next_kind: str = "primary") -> None:
+    # Figma: dock with Back / Skip / Next (or Next only on shared). Order follows direction.
+    # Use real buttons for functionality; style via CSS to match dock.
+    st.markdown('<div class="footer-note">' + t("footer_note", lang) + '</div>', unsafe_allow_html=True)
+    rtl = is_rtl(lang)
+    back_label = t("back", lang)
     skip_label = t("skip", lang)
     nxt = next_label or t("next", lang)
-    next_text = f"{nxt} →" if not is_rtl(lang) else f"← {nxt}"
+    next_text = nxt
 
-    with cols[0]:
-        if show_back:
-            if st.button(back_label, key=f"back_{st.session_state.screen.value}", use_container_width=True):
-                go_back()
-                st.rerun()
-        else:
-            st.write("")
-    with cols[1]:
-        if show_skip:
-            if st.button(skip_label, key=f"skip_{st.session_state.screen.value}", use_container_width=True):
-                go_next()
-                st.rerun()
-        else:
-            st.write("")
-    with cols[2]:
-        if st.button(next_text, key=f"next_{st.session_state.screen.value}", type="primary", use_container_width=True, disabled=next_disabled):
-            go_next()
-            st.rerun()
-    st.markdown(f'<div class="footer-note">{t("footer_note", lang)}</div>', unsafe_allow_html=True)
+    # Build 3 slots in visual order.
+    # EN: [Back] [Skip] [Next]  (Back left, Next right)
+    # AR: [Next] [Skip] [Back]  (Back rightmost visually in RTL? Figma AR shows Back on right, Next on left)
+    # Figma AR footer (node 4863): order in code is Next, Skip, Back (reverseZ true) -> visual left-to-right: Next, Skip, Back
+    if rtl:
+        slots = [("next", next_text, next_kind, next_disabled), ("skip", skip_label, "secondary", False), ("back", back_label, "secondary", False)]
+    else:
+        slots = [("back", back_label, "secondary", False), ("skip", skip_label, "secondary", False), ("next", next_text, next_kind, next_disabled)]
+
+    cols = st.columns(3)
+    for col, (kind, label, bkind, disabled) in zip(cols, slots):
+        with col:
+            if kind == "back" and show_back:
+                if st.button(("← " + label) if not rtl else (label + " →"), key=f"back_{st.session_state.screen.value}", use_container_width=True):
+                    go_back(); st.rerun()
+            elif kind == "skip" and show_skip:
+                if st.button(label, key=f"skip_{st.session_state.screen.value}", use_container_width=True):
+                    go_next(); st.rerun()
+            elif kind == "next":
+                arrow = (" →" if not rtl else "← ") 
+                text = (label + arrow) if not rtl else (arrow + label)
+                # shared screen uses no arrow in Figma ("Continue to Disease Classification" / "المتابعة إلى تصنيف الأمراض") but we keep next_label passed.
+                if next_label and next_label not in (t('next', lang),):
+                    text = label
+                btn_type = "primary" if bkind == "primary" else "secondary"
+                clicked = st.button(text, key=f"next_{st.session_state.screen.value}", type=btn_type, use_container_width=True, disabled=disabled)
+                if clicked:
+                    # compute next
+                    if st.session_state.screen == Screen.RESULTS:
+                        pass
+                    else:
+                        go_next(); st.rerun()
+            else:
+                st.write("")
 
 
 def render_shared_context(lang: Language) -> None:
     render_brand_header(lang)
     render_page_title(t("shared_title", lang), t("shared_subtitle", lang))
     st.markdown('<div class="section-card">', unsafe_allow_html=True)
-    render_section_header(t("shared_title", lang), icon="▣")
+    render_section_header(t("shared_title", lang), icon="list")
 
     ctx: SharedContext = st.session_state.shared_context
 
@@ -201,7 +218,7 @@ def render_shared_context(lang: Language) -> None:
     st.session_state.shared_context = ctx
     st.markdown("</div>", unsafe_allow_html=True)
 
-    render_footer_nav(lang, show_back=False, show_skip=False)
+    render_footer_nav(lang, show_back=False, show_skip=False, next_label=( "Continue to Disease Classification" if lang==Language.EN else "المتابعة إلى تصنيف الأمراض"))
 
 
 def render_disease(lang: Language) -> None:
@@ -210,30 +227,50 @@ def render_disease(lang: Language) -> None:
     render_stepper(Screen.DISEASE, lang)
     render_notice(t("not_integrated", lang), t("disease_notice", lang))
 
-    st.markdown('<div class="section-card">', unsafe_allow_html=True)
-    render_section_header(t("disease_title", lang), icon="◌")
     # UI-only placeholder. No model, no prediction, no simulated result.
+    st.markdown('<div class="section-card">', unsafe_allow_html=True)
+    render_section_header(t("disease_photo_title", lang), icon="image")
+
     uploaded = st.file_uploader(
         t("disease_upload_label", lang),
         type=["jpg", "jpeg", "png", "webp"],
         accept_multiple_files=False,
         key="disease_upload",
         help=t("disease_upload_help", lang),
+        label_visibility="collapsed",
     )
+
     if uploaded is not None:
         st.session_state.disease_image_name = uploaded.name
-        st.image(uploaded, caption=t("disease_selected", lang), use_container_width=True)
-        st.markdown(f"<div class='small-muted'>{t('disease_selected', lang)}: {uploaded.name}</div>", unsafe_allow_html=True)
-        if st.button(t("disease_clear", lang), key="clear_disease_image"):
+        st.markdown('<div class="photo-card">', unsafe_allow_html=True)
+        st.markdown(
+            f'''<div class="photo-head">
+  <div class="photo-head-left"><div class="section-icon" style="width:17px;height:17px;color:#153328">📷</div><div class="photo-head-title">{t("disease_selected_title", lang)}</div></div>
+  <div class="small-muted" style="font-size:12px">{t("disease_selected_badge", lang)}</div>
+</div>''',
+            unsafe_allow_html=True,
+        )
+        st.image(uploaded, use_container_width=True)
+        st.markdown(f"<div class='small-muted' style='margin-top:8px'>{t('disease_selected', lang)}: {uploaded.name}</div>", unsafe_allow_html=True)
+        if st.button(t("disease_clear", lang), key="clear_disease_image", use_container_width=True):
             st.session_state.disease_image_name = None
-            # streamlit file_uploader can't be fully reset without rerun; clear state marker.
             st.rerun()
+        st.markdown('</div>', unsafe_allow_html=True)
     else:
         st.session_state.disease_image_name = None
-        st.markdown(f"<div class='small-muted'>{t('disease_no_image', lang)}</div>", unsafe_allow_html=True)
+        st.markdown(
+            f'''<div class="upload-card">
+  <div class="upload-icon">
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none"><path d="M12 16V4m0 0 4 4m-4-4-4 4" stroke="#153328" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 20h16" stroke="#153328" stroke-width="1.8" stroke-linecap="round"/></svg>
+  </div>
+  <div class="upload-title">{t("disease_add_photo", lang)}</div>
+  <div class="small-muted" style="text-align:center;margin-bottom:12px">{t("disease_empty_hint", lang)}</div>
+</div>''',
+            unsafe_allow_html=True,
+        )
 
     # Explicit non-result status (no simulation)
-    st.markdown("<div style='margin-top:12px'>", unsafe_allow_html=True)
+    st.markdown("<div style='margin-top:8px'>", unsafe_allow_html=True)
     render_status(st.session_state.disease_result, lang)
     st.markdown("</div>", unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
@@ -248,13 +285,13 @@ def render_module_placeholder(lang: Language, *, screen: Screen, title_key: str,
 
     # Shared context summary (reused for same plant/session) - display only.
     st.markdown('<div class="section-card">', unsafe_allow_html=True)
-    render_section_header(t("shared_summary", lang), icon="▣")
+    render_section_header(t("shared_summary", lang), icon="list")
     render_summary_rows(shared_context_summary(st.session_state.shared_context, lang))
     st.markdown(f"<div class='small-muted' style='margin-top:10px'>{t('context_edit', lang)}</div>", unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
 
     st.markdown('<div class="section-card">', unsafe_allow_html=True)
-    render_section_header(t("coming_soon", lang), icon="◌")
+    render_section_header(t("coming_soon", lang), icon="results")
     st.markdown(f"<div class='small-muted'>{t('placeholder_body', lang)}</div>", unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
 
