@@ -1,13 +1,32 @@
+# Python / virtual environments
 .venv/
+venv/
 __pycache__/
-*.pyc
+*.py[cod]
+*$py.class
+*.so
+
+# Test / tooling caches
 .pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Streamlit local secrets / local config
 .streamlit/secrets.toml
+
+# OS-generated files
 .DS_Store
+Thumbs.db
+desktop.ini
+
+# Build / packaging artifacts
 *.egg-info/
 dist/
 build/
-_qa/
 
-Agri-Edge MENA.figcraft
-Agri-Edge-MENA_V4_Watering_and_Nutrient_Questionnaires.pdf
+# Temporary / QA outputs
+_qa/
+*.log
+tmp/
