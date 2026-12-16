@@ -65,20 +65,21 @@ html, body, [class*="css"] {{
   direction: {direction(lang)};
 }}
 .block-container {{
-  max-width: 430px;
-  padding: 12px 20px 24px 20px;
+  max-width: 390px;
+  padding: 12px 20px 100px 20px;
   margin: 0 auto;
 }}
 header[data-testid="stHeader"] {{ background: transparent; }}
 [data-testid="stSidebar"] {{ display: none; }}
 [data-testid="stToolbar"] {{ visibility: hidden; height: 0; }}
+footer {{ visibility: hidden; }}
 
 /* top brand row */
 .brand-row {{
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 8px;
+  margin: 4px 0 10px 0;
   gap: 8px;
   direction: {direction(lang)};
 }}
@@ -92,13 +93,14 @@ header[data-testid="stHeader"] {{ background: transparent; }}
   border-radius: 999px;
   background: var(--primary);
   display: flex; align-items: center; justify-content: center;
-  color: #fff; font-size: 14px; font-weight: 700;
-  flex: 0 0 32px;
+  color: #fff; flex: 0 0 32px;
 }}
+.brand-badge svg {{ width:16px; height:16px; display:block; }}
 .brand-name {{
   color: var(--primary);
   font-size: 13px;
   font-weight: 600;
+  line-height: 18px;
   font-family: {font_body};
 }}
 .step-chip {{
@@ -108,7 +110,9 @@ header[data-testid="stHeader"] {{ background: transparent; }}
   border-radius: 999px;
   padding: 4px 12px;
   font-size: 12px;
-  font-family: 'JetBrains Mono', monospace;
+  line-height: 16px;
+  font-weight: 500;
+  font-family: {'IBM Plex Sans Arabic' if rtl else 'Inter'}, sans-serif;
   white-space: nowrap;
 }}
 
@@ -119,7 +123,7 @@ header[data-testid="stHeader"] {{ background: transparent; }}
   line-height: 32px;
   font-weight: 700;
   color: var(--text);
-  margin: 8px 0 4px 0;
+  margin: 0 0 4px 0;
   text-align: {align};
 }}
 .page-subtitle {{
@@ -134,13 +138,14 @@ header[data-testid="stHeader"] {{ background: transparent; }}
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 20px;
-  padding: 17px;
+  padding: 16px;
   margin-bottom: 16px;
 }}
 .section-title {{
   font-family: {font_heading};
   font-size: 17px;
   font-weight: 600;
+  line-height: 24px;
   color: var(--text);
   margin: 0;
   text-align: {align};
@@ -151,13 +156,14 @@ header[data-testid="stHeader"] {{ background: transparent; }}
   gap: 8px;
   padding-bottom: 12px;
   border-bottom: 1px solid var(--border);
-  margin-bottom: 12px;
+  margin-bottom: 16px;
   direction: {direction(lang)};
 }}
 .section-icon {{
   width: 17px; height: 17px; color: var(--primary);
-  display:flex; align-items:center; justify-content:center;
+  display:flex; align-items:center; justify-content:center; flex:0 0 17px;
 }}
+.section-icon svg {{ width:17px; height:17px; display:block; }}
 
 /* stepper */
 .stepper {{
@@ -165,17 +171,18 @@ header[data-testid="stHeader"] {{ background: transparent; }}
   align-items: flex-start;
   justify-content: space-between;
   margin: 8px 0 20px 0;
-  direction: ltr; /* stepper visual order kept stable; labels are localized */
+  gap: 4px;
+  direction: ltr;
 }}
-.step-item {{ flex: 1; text-align: center; }}
+.step-item {{ flex: 1; text-align: center; min-width: 0; }}
 .step-top {{
   display: flex; align-items: center; justify-content: center;
   margin-bottom: 4px;
 }}
 .step-line {{
-  flex: 1; height: 2px; background: var(--border);
+  flex: 1; height: 2px; background: var(--border); min-width: 8px;
 }}
-.step-line.active {{ background: var(--primary); }}
+.step-line.active {{ background: #153328; }}
 .step-line.hidden {{ background: transparent; }}
 .step-num {{
   width: 28px; height: 28px; border-radius: 999px;
@@ -189,9 +196,11 @@ header[data-testid="stHeader"] {{ background: transparent; }}
 .step-num.done {{ background: #D8E6DD; color: var(--primary); border-color: #D8E6DD; }}
 .step-label {{
   font-size: 12px; line-height: 16px; color: var(--muted);
-  white-space: pre-line; padding: 0 4px;
+  padding: 0 4px;
+  font-family: {font_body};
+  white-space: {'nowrap' if rtl else 'pre-line'};
 }}
-.step-label.active {{ color: var(--primary); font-weight: 600; font-size: 13px; }}
+.step-label.active {{ color: var(--primary); font-weight: 600; font-size: 12px; }}
 
 /* notice */
 .notice {{
@@ -236,31 +245,118 @@ div[data-testid="stFileUploader"] > label {{
   font-weight: 600 !important;
   color: var(--text) !important;
 }}
+div[data-testid="stRadio"] div[role="radiogroup"] {{
+  gap: 8px;
+}}
+div[data-testid="stRadio"] div[role="radiogroup"] {{
+  display:flex; flex-wrap:wrap; gap:8px;
+}}
 div[data-testid="stRadio"] div[role="radiogroup"] label {{
   background: var(--surface-2);
   border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 10px 14px;
-  margin-bottom: 8px;
+  border-radius: 9999px;
+  padding: 10px 16px;
+  margin: 0 !important;
+  min-height: 48px;
+  align-items: center;
+  color: var(--muted);
+  font-size: 15px;
+  font-weight: 500;
 }}
+div[data-testid="stRadio"] div[role="radiogroup"] label > div:first-child {{
+  display:none !important; /* hide native radio circle */
+}}
+div[data-testid="stRadio"] div[role="radiogroup"] label[data-checked="true"],
+div[data-testid="stRadio"] div[role="radiogroup"] label:has(input:checked) {{
+  background: #D8E6DD;
+  border-color: #153328;
+  color: #153328;
+}}
+div[data-testid="stRadio"] div[role="radiogroup"] label p {{
+  font-size: 15px;
+  color: inherit;
+}}
+div[data-testid="stSelectbox"] > div > div {{
+  background: var(--surface-2);
+  border-radius: 12px;
+}}
+div[data-baseweb="select"] > div {{
+  background: var(--surface-2) !important;
+  border-color: var(--border) !important;
+  border-radius: 12px !important;
+  min-height: 48px;
+}}
+
+/* buttons */
 div[data-testid="stButton"] > button {{
   border-radius: 999px;
   min-height: 48px;
   font-weight: 600;
+  font-size: 15px;
   border: 1px solid var(--border);
+  font-family: {font_body};
 }}
 div[data-testid="stButton"] > button[kind="primary"] {{
   background: var(--primary);
   color: #fff;
   border-color: var(--primary);
 }}
+div[data-testid="stButton"] > button[kind="secondary"] {{
+  background: transparent;
+  color: var(--text);
+  border-color: transparent;
+}}
+
+/* footer nav dock */
+.footer-dock {{
+  position: fixed;
+  left: 0; right: 0; bottom: 0;
+  background: #FFFFFF;
+  border-top: 1px solid var(--border);
+  padding: 16px 20px;
+  z-index: 1000;
+}}
+.footer-dock-inner {{
+  max-width: 390px;
+  margin: 0 auto;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+}}
 .footer-note {{
   color: var(--muted);
   font-size: 12px;
   text-align: center;
   margin-top: 8px;
+  padding-bottom: 8px;
 }}
 .small-muted {{ color: var(--muted); font-size: 13px; line-height: 20px; text-align:{align}; }}
+
+/* uploader card */
+.upload-card {{
+  background: #FFFFFF;
+  border: 2px solid #C1C8C3;
+  border-radius: 20px;
+  padding: 20px;
+  text-align: center;
+  margin-bottom: 8px;
+}}
+.upload-icon {{
+  width:64px;height:64px;border-radius:999px;background:#D8E6DD;color:#153328;
+  display:flex;align-items:center;justify-content:center;margin:0 auto 8px auto;
+}}
+.upload-title {{
+  font-family:{font_heading}; font-size:17px; font-weight:600; color:var(--text); margin:8px 0 12px 0;
+}}
+.photo-card {{
+  background:#FFFFFF; border:1px solid #153328; border-radius:20px; padding:16px; margin-bottom:16px;
+}}
+.photo-head {{
+  display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:12px; direction:{direction(lang)};
+}}
+.photo-head-left {{ display:flex; align-items:center; gap:8px; }}
+.photo-head-title {{ font-family:{font_heading}; font-size:15px; font-weight:600; color:var(--text); }}
 </style>
 """,
         unsafe_allow_html=True,
@@ -271,11 +367,12 @@ def render_brand_header(lang: Language, *, step_current: int | None = None, step
     chip = ""
     if step_current and step_total:
         chip = f'<div class="step-chip">{html.escape(t("step_of", lang).format(current=step_current, total=step_total))}</div>'
+    leaf = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 20V10" stroke="white" stroke-width="1.8" stroke-linecap="round"/><path d="M12 14C12 9 15.5 6 20 5C19 10 16 13 12 14Z" stroke="white" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 16C12 12 9.5 9.5 5 8.5C6 13 8.5 15.5 12 16Z" stroke="white" stroke-width="1.8" stroke-linejoin="round"/></svg>'
     st.markdown(
         f"""
 <div class="brand-row">
   <div class="brand-left">
-    <div class="brand-badge">A</div>
+    <div class="brand-badge">{leaf}</div>
     <div class="brand-name">{html.escape(t("app_name", lang))}</div>
   </div>
   {chip}
@@ -286,7 +383,6 @@ def render_brand_header(lang: Language, *, step_current: int | None = None, step
 
 
 def render_stepper(active: Screen, lang: Language) -> None:
-    # Visual order left-to-right as in Figma; labels localized.
     labels = [step_label(s, lang) for s in MAIN_STEPS]
     active_idx = MAIN_STEPS.index(active) if active in MAIN_STEPS else -1
     parts = ['<div class="stepper">']
@@ -307,7 +403,7 @@ def render_stepper(active: Screen, lang: Language) -> None:
             num_class += " active"
             label_class += " active"
             left = "step-line active" if i != 0 else left
-            # right remains muted unless next completed (none)
+        safe_label = html.escape(label).replace('\n', '<br>')
         parts.append(
             f"""<div class="step-item">
   <div class="step-top">
@@ -315,7 +411,7 @@ def render_stepper(active: Screen, lang: Language) -> None:
     <div class="{num_class}">{i+1}</div>
     <div class="{right}"></div>
   </div>
-  <div class="{label_class}">{html.escape(label)}</div>
+  <div class="{label_class}">{safe_label}</div>
 </div>"""
         )
     parts.append("</div>")
@@ -338,9 +434,17 @@ def render_notice(title: str, body: str) -> None:
 
 
 def render_section_header(title: str, icon: str = "●") -> None:
+    # simple inline icons by name
+    icons = {
+        "list": '<svg viewBox="0 0 24 24" fill="none"><path d="M8 7h12M8 12h12M8 17h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="4" cy="7" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="17" r="1" fill="currentColor"/></svg>',
+        "image": '<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.7"/><circle cx="8.5" cy="9.5" r="1.2" fill="currentColor"/><path d="M7 16l3-3 2 2 3-4 2 2v3H7z" fill="currentColor" opacity=".7"/></svg>',
+        "results": '<svg viewBox="0 0 24 24" fill="none"><path d="M5 7h14M5 12h14M5 17h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+        "leaf": '<svg viewBox="0 0 24 24" fill="none"><path d="M12 20V10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M12 14C12 9 15.5 6 20 5C19 10 16 13 12 14Z" stroke="currentColor" stroke-width="1.7"/></svg>',
+    }
+    svg = icons.get(icon, f'<span>{html.escape(icon)}</span>')
     st.markdown(
         f"""<div class="section-header">
-  <div class="section-icon">{html.escape(icon)}</div>
+  <div class="section-icon">{svg}</div>
   <div class="section-title">{html.escape(title)}</div>
 </div>""",
         unsafe_allow_html=True,
