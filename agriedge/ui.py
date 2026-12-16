@@ -26,6 +26,12 @@ def _img_data_uri(name: str) -> str:
     mime = "svg+xml" if suffix == "svg" else "png"
     return f"data:image/{mime};base64,{data}"
 
+def _svg(name: str) -> str:
+    path = ASSETS / name
+    if not path.exists():
+        return ""
+    return path.read_text(encoding="utf-8").strip()
+
 
 def inject_css(lang: Language) -> None:
     rtl = is_rtl(lang)
@@ -285,7 +291,9 @@ div[data-baseweb="select"] > div {{
   border-color: var(--border) !important;
   border-radius: 12px !important;
   min-height: 48px;
+  font-size: 14px;
 }}
+div[data-baseweb="select"] svg {{ color: #6B7280; }}
 
 /* buttons */
 div[data-testid="stButton"] > button {{
@@ -302,27 +310,40 @@ div[data-testid="stButton"] > button[kind="primary"] {{
   border-color: var(--primary);
 }}
 div[data-testid="stButton"] > button[kind="secondary"] {{
-  background: transparent;
-  color: var(--text);
-  border-color: transparent;
+  background: var(--surface);
+  color: var(--muted);
+  border-color: var(--border);
+}}
+/* uploader: make native control sit inside Figma-like card area */
+div[data-testid="stFileUploader"] section {{
+  background: #F1F5EF;
+  border: 1px dashed #C1C8C3;
+  border-radius: 16px;
+  padding: 12px;
+}}
+div[data-testid="stFileUploader"] small {{
+  color: var(--muted);
 }}
 
-/* footer nav dock */
-.footer-dock {{
-  position: fixed;
-  left: 0; right: 0; bottom: 0;
-  background: #FFFFFF;
-  border-top: 1px solid var(--border);
-  padding: 16px 20px;
-  z-index: 1000;
-}}
-.footer-dock-inner {{
-  max-width: 390px;
-  margin: 0 auto;
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
+/* footer nav dock (Figma-style). 
+   The actual Streamlit buttons are rendered in the horizontal block after .dock-marker.
+   We pin that block to the viewport bottom to reproduce dock positioning/behavior. */
+.dock-marker {{ display:none; }}
+.dock-marker + div[data-testid="stHorizontalBlock"],
+.dock-marker + div > div[data-testid="stHorizontalBlock"] {{
+  position: fixed !important;
+  left: 50% !important;
+  transform: translateX(-50%);
+  bottom: 0 !important;
+  width: min(390px, calc(100vw - 0px)) !important;
+  max-width: 390px !important;
+  background: #FFFFFF !important;
+  border-top: 1px solid var(--border) !important;
+  padding: 16px 20px !important;
+  z-index: 1000 !important;
+  gap: 8px !important;
+  align-items: center !important;
+  box-sizing: border-box;
 }}
 .footer-note {{
   color: var(--muted);
@@ -367,7 +388,7 @@ def render_brand_header(lang: Language, *, step_current: int | None = None, step
     chip = ""
     if step_current and step_total:
         chip = f'<div class="step-chip">{html.escape(t("step_of", lang).format(current=step_current, total=step_total))}</div>'
-    leaf = '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 20V10" stroke="white" stroke-width="1.8" stroke-linecap="round"/><path d="M12 14C12 9 15.5 6 20 5C19 10 16 13 12 14Z" stroke="white" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 16C12 12 9.5 9.5 5 8.5C6 13 8.5 15.5 12 16Z" stroke="white" stroke-width="1.8" stroke-linejoin="round"/></svg>'
+    leaf = _svg('brand_leaf.svg').replace('fill="#FFFFFF"','fill="white"').replace('stroke="#FFFFFF"','stroke="white"') or '<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 20V10" stroke="white" stroke-width="1.8" stroke-linecap="round"/></svg>'
     st.markdown(
         f"""
 <div class="brand-row">
@@ -434,14 +455,19 @@ def render_notice(title: str, body: str) -> None:
 
 
 def render_section_header(title: str, icon: str = "●") -> None:
-    # simple inline icons by name
-    icons = {
-        "list": '<svg viewBox="0 0 24 24" fill="none"><path d="M8 7h12M8 12h12M8 17h12" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="4" cy="7" r="1" fill="currentColor"/><circle cx="4" cy="12" r="1" fill="currentColor"/><circle cx="4" cy="17" r="1" fill="currentColor"/></svg>',
-        "image": '<svg viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.7"/><circle cx="8.5" cy="9.5" r="1.2" fill="currentColor"/><path d="M7 16l3-3 2 2 3-4 2 2v3H7z" fill="currentColor" opacity=".7"/></svg>',
-        "results": '<svg viewBox="0 0 24 24" fill="none"><path d="M5 7h14M5 12h14M5 17h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
-        "leaf": '<svg viewBox="0 0 24 24" fill="none"><path d="M12 20V10" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><path d="M12 14C12 9 15.5 6 20 5C19 10 16 13 12 14Z" stroke="currentColor" stroke-width="1.7"/></svg>',
+    # Use original Figma-exported SVG assets where available.
+    asset_map = {
+        "list": "section_shared.svg",
+        "image": "icon_image.svg",
+        "leaf": "brand_leaf.svg",
     }
-    svg = icons.get(icon, f'<span>{html.escape(icon)}</span>')
+    svg = _svg(asset_map.get(icon, "")) if icon in asset_map else ""
+    if not svg:
+        icons = {
+            "results": '<svg viewBox="0 0 24 24" fill="none"><path d="M5 7h14M5 12h14M5 17h8" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>',
+        }
+        svg = icons.get(icon, f'<span>{html.escape(icon)}</span>')
+    svg = svg.replace('fill="#153328"', 'fill="currentColor"').replace('stroke="#153328"', 'stroke="currentColor"').replace('fill="#1F6E43"', 'fill="currentColor"').replace('fill="#FFFFFF"', 'fill="currentColor"')
     st.markdown(
         f"""<div class="section-header">
   <div class="section-icon">{svg}</div>
