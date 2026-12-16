@@ -1,0 +1,203 @@
+{
+  "info": {
+    "name": "AgriEdgeMENA API",
+    "_postman_id": "b7d8f7d2-7d7a-4d8d-9f3e-6f2f0d4f2a11",
+    "description": "Postman collection for AgriEdgeMENA (vision + tomato watering knowledge base).\n\nScanned from repository files:\n- backend/main.py (FastAPI app, actual runnable endpoints)\n- backend/watering_api.py (APIRouter, richer watering schema; NOT mounted by main.py)\n- backend/agriedge/* (watering/questionnaire/knowledge implementation)\n\nBase URL default: http://localhost:8000\n\nNotes:\n- /predict loads YOLO weights from artifacts/yolo/run_02/best.pt at startup.\n- /assessments/watering in main.py accepts {\"answers\":{...}} and returns the raw assessment result.\n- /assessments/watering in watering_api.router accepts {\"answers\":{...}, \"strict\": false} and returns metadata + result; it also exposes /assessments/watering/questions. These router endpoints are only available if the router is included in the app.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8000",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Main App (backend/main.py)",
+      "description": "Endpoints defined directly in backend/main.py.",
+      "item": [
+        {
+          "name": "Home",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/",
+              "host": ["{{baseUrl}}"],
+              "path": [""]
+            },
+            "description": "Returns API name, model info, and available endpoints."
+          },
+          "response": [
+            {
+              "name": "Example",
+              "originalRequest": {
+                "method": "GET",
+                "url": {"raw": "{{baseUrl}}/", "host": ["{{baseUrl}}"], "path": [""]}
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"message\": \"Agri-Edge MENA Vision + Knowledge API\",\n  \"model\": \"YOLO26n-cls\",\n  \"run\": \"run_02\",\n  \"endpoints\": [\"/health\", \"/predict\", \"/assessments/watering\"]\n}"
+            }
+          ]
+        },
+        {
+          "name": "Health",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/health",
+              "host": ["{{baseUrl}}"],
+              "path": ["health"]
+            },
+            "description": "Health check. Returns model load status and device."
+          },
+          "response": [
+            {
+              "name": "Example",
+              "originalRequest": {
+                "method": "GET",
+                "url": {"raw": "{{baseUrl}}/health", "host": ["{{baseUrl}}"], "path": ["health"]}
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status\": \"ok\",\n  \"model_loaded\": true,\n  \"device\": \"cpu\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Predict (Tomato Leaf Disease)",
+          "request": {
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "formdata",
+              "formdata": [
+                {
+                  "key": "file",
+                  "type": "file",
+                  "src": "",
+                  "description": "Image file (JPEG, PNG, or WEBP). Max 10 MB, max 20,000,000 pixels."
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{baseUrl}}/predict",
+              "host": ["{{baseUrl}}"],
+              "path": ["predict"]
+            },
+            "description": "Classifies a tomato leaf image using YOLO26n-cls (run_02).\n\nRequest: multipart/form-data with field `file`.\nValidation:\n- non-empty file\n- <= 10 MB\n- formats: JPEG, PNG, WEBP\n- pixel count <= 20,000,000\n\nResponse includes class_id, class_name, confidence, and probabilities for all classes."
+          },
+          "response": [
+            {
+              "name": "Success Example",
+              "originalRequest": {
+                "method": "POST",
+                "url": {"raw": "{{baseUrl}}/predict", "host": ["{{baseUrl}}"], "path": ["predict"]}
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"model\": \"YOLO26n-cls\",\n  \"run\": \"run_02\",\n  \"class_id\": 0,\n  \"class_name\": \"Tomato___healthy\",\n  \"confidence\": 0.998765,\n  \"probabilities\": {\n    \"Tomato___healthy\": 0.998765,\n    \"Tomato___Late_blight\": 0.000812,\n    \"Tomato___Leaf_Mold\": 0.000423\n  }\n}"
+            },
+            {
+              "name": "Invalid image (400)",
+              "originalRequest": {
+                "method": "POST",
+                "url": {"raw": "{{baseUrl}}/predict", "host": ["{{baseUrl}}"], "path": ["predict"]}
+              },
+              "status": "Bad Request",
+              "code": 400,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"detail\": \"Invalid or unreadable image.\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Watering Assessment (main.py)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": {\n    \"C01\": \"tomato\",\n    \"C02\": \"open_field\",\n    \"W01\": \"dry\",\n    \"W02\": \"below_surface_near_roots\",\n    \"W03\": \"normal\",\n    \"W04\": \"no\"\n  }\n}",
+              "options": {"raw": {"language": "json"}}
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assessments/watering",
+              "host": ["{{baseUrl}}"],
+              "path": ["assessments", "watering"]
+            },
+            "description": "Runs deterministic tomato watering rules against questionnaire answers.\n\nRequest body (main.py schema):\n- answers (object, required): keys are stable question codes (C01-C04, W01-W15), values are answer codes.\n\nBehavior:\n- Missing/invalid/contradictory answers are represented in validation fields; the system does not invent answers or irrigation quantities.\n- On KB load failure returns 500.\n\nThis endpoint is the one actually declared in backend/main.py."
+          },
+          "response": [
+            {
+              "name": "Possible watering need (WR05)",
+              "originalRequest": {
+                "method": "POST",
+                "url": {"raw": "{{baseUrl}}/assessments/watering", "host": ["{{baseUrl}}"], "path": ["assessments", "watering"]}
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "body": "{\n  \"status_id\": \"WR05\",\n  \"status\": \"possible_watering_need\",\n  \"matched_rule_ids\": [\"WR05\"],\n  \"observed_evidence\": [],\n  \"missing_or_conflicting_fields\": [],\n  \"context_warnings\": [],\n  \"next_steps\": [\n    {\"id\": \"WR05.S1\", \"text\": \"Confirm the dryness by checking the root zone at another point.\"}\n  ],\n  \"source_ids\": [],\n  \"rule_version\": \"2.0.0\",\n  \"title\": \"Possible watering need\",\n  \"reason\": \"...\",\n  \"caution\": \"...\",\n  \"validation_issues\": []\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Watering Router (backend/watering_api.py, not mounted in main.py)",
+      "description": "Richer watering API defined as an APIRouter (prefix /assessments). It is tested via FastAPI TestClient but is NOT included by backend/main.py. Mount with: from backend.watering_api import router as watering_router; app.include_router(watering_router).",
+      "item": [
+        {
+          "name": "Get Watering Questions Schema",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/assessments/watering/questions",
+              "host": ["{{baseUrl}}"],
+              "path": ["assessments", "watering", "questions"]
+            },
+            "description": "Returns question metadata for the watering questionnaire (19 fields: C01-C04, W01-W15), allowed options, conditional visibility rules, and module/review metadata. Available only when watering_api.router is mounted."
+          },
+          "response": []
+        },
+        {
+          "name": "Create Watering Assessment (router schema)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"answers\": {\n    \"C01\": \"tomato\",\n    \"C02\": \"open_field\",\n    \"C03\": \"vegetative\",\n    \"C04\": \"loamy\",\n    \"W01\": \"dry\",\n    \"W02\": \"below_surface_near_roots\",\n    \"W03\": \"normal\",\n    \"W04\": \"no\",\n    \"W06\": \"one_to_two_days\",\n    \"W08\": \"drip\",\n    \"W09\": \"25_29\",\n    \"W10\": \"moderate\",\n    \"W11\": \"full_direct_sun\",\n    \"W12\": \"calm\",\n    \"W13\": \"no\",\n    \"W14\": \"no_obvious_issue\",\n    \"W15\": [\"none_observed\"]\n  },\n  \"strict\": false\n}",
+              "options": {"raw": {"language": "json"}}
+            },
+            "url": {
+              "raw": "{{baseUrl}}/assessments/watering",
+              "host": ["{{baseUrl}}"],
+              "path": ["assessments", "watering"]
+            },
+            "description": "Evaluates watering questionnaire.\n\nRequest body (router schema):\n- answers (object): question-code keyed answers.\n- strict (boolean, default false): when true, invalid/contradictory answers return 422 with issue details; when false, they are treated as not sure.\n\nResponse wraps result with module metadata (rule_version, scope, review_status, requires_expert_review).\n\nError cases:\n- 422 when strict=true and answers invalid/contradictory.\n- 503 when knowledge base unavailable/invalid."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
