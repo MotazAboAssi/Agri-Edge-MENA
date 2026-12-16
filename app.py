@@ -109,49 +109,39 @@ def render_language_toggle(lang: Language) -> None:
 
 
 def render_footer_nav(lang: Language, *, show_back: bool = True, show_skip: bool = False, next_label: str | None = None, next_disabled: bool = False, next_kind: str = "primary") -> None:
-    # Figma: dock with Back / Skip / Next (or Next only on shared). Order follows direction.
-    # Use real buttons for functionality; style via CSS to match dock.
+    # Figma dock: white bar, top border, 3 actions. Functional Streamlit buttons styled to match.
     st.markdown('<div class="footer-note">' + t("footer_note", lang) + '</div>', unsafe_allow_html=True)
     rtl = is_rtl(lang)
     back_label = t("back", lang)
     skip_label = t("skip", lang)
     nxt = next_label or t("next", lang)
-    next_text = nxt
 
-    # Build 3 slots in visual order.
-    # EN: [Back] [Skip] [Next]  (Back left, Next right)
-    # AR: [Next] [Skip] [Back]  (Back rightmost visually in RTL? Figma AR shows Back on right, Next on left)
-    # Figma AR footer (node 4863): order in code is Next, Skip, Back (reverseZ true) -> visual left-to-right: Next, Skip, Back
+    # Figma order: EN [Back][Skip][Next], AR [Next][Skip][Back] (visual)
     if rtl:
-        slots = [("next", next_text, next_kind, next_disabled), ("skip", skip_label, "secondary", False), ("back", back_label, "secondary", False)]
+        slots = [("next", nxt, "primary", next_disabled), ("skip", skip_label, "secondary", False), ("back", back_label, "secondary", False)]
     else:
-        slots = [("back", back_label, "secondary", False), ("skip", skip_label, "secondary", False), ("next", next_text, next_kind, next_disabled)]
+        slots = [("back", back_label, "secondary", False), ("skip", skip_label, "secondary", False), ("next", nxt, "primary", next_disabled)]
 
+    st.markdown('<div class="dock-marker"></div>', unsafe_allow_html=True)
     cols = st.columns(3)
     for col, (kind, label, bkind, disabled) in zip(cols, slots):
         with col:
             if kind == "back" and show_back:
-                if st.button(("← " + label) if not rtl else (label + " →"), key=f"back_{st.session_state.screen.value}", use_container_width=True):
+                txt = (label + " →") if rtl else ("← " + label)
+                if st.button(txt, key=f"back_{st.session_state.screen.value}", use_container_width=True):
                     go_back(); st.rerun()
             elif kind == "skip" and show_skip:
                 if st.button(label, key=f"skip_{st.session_state.screen.value}", use_container_width=True):
                     go_next(); st.rerun()
             elif kind == "next":
-                arrow = (" →" if not rtl else "← ") 
-                text = (label + arrow) if not rtl else (arrow + label)
-                # shared screen uses no arrow in Figma ("Continue to Disease Classification" / "المتابعة إلى تصنيف الأمراض") but we keep next_label passed.
-                if next_label and next_label not in (t('next', lang),):
-                    text = label
-                btn_type = "primary" if bkind == "primary" else "secondary"
-                clicked = st.button(text, key=f"next_{st.session_state.screen.value}", type=btn_type, use_container_width=True, disabled=disabled)
-                if clicked:
-                    # compute next
-                    if st.session_state.screen == Screen.RESULTS:
-                        pass
-                    else:
+                txt = label
+                if next_label in (None, t('next', lang)):
+                    txt = ("← " + label) if rtl else (label + " →")
+                if st.button(txt, key=f"next_{st.session_state.screen.value}", type="primary", use_container_width=True, disabled=disabled):
+                    if st.session_state.screen != Screen.RESULTS:
                         go_next(); st.rerun()
             else:
-                st.write("")
+                st.markdown("<div style='height:48px'></div>", unsafe_allow_html=True)
 
 
 def render_shared_context(lang: Language) -> None:
@@ -245,7 +235,7 @@ def render_disease(lang: Language) -> None:
         st.markdown('<div class="photo-card">', unsafe_allow_html=True)
         st.markdown(
             f'''<div class="photo-head">
-  <div class="photo-head-left"><div class="section-icon" style="width:17px;height:17px;color:#153328">📷</div><div class="photo-head-title">{t("disease_selected_title", lang)}</div></div>
+  <div class="photo-head-left"><div class="section-icon" style="width:17px;height:17px;color:#1F6E43">◌</div><div class="photo-head-title">{t("disease_selected_title", lang)}</div></div>
   <div class="small-muted" style="font-size:12px">{t("disease_selected_badge", lang)}</div>
 </div>''',
             unsafe_allow_html=True,
