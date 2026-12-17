@@ -226,9 +226,9 @@ def test_review_submits_real_watering_and_shows_result(monkeypatch):
     assert captured["answers"]["W01"] == "dry"
     assert captured["answers"]["W02"] == "below_surface_near_roots"
     assert captured["strict"] is False
-    html = " ".join(m.value for m in at.markdown)
-    assert "WR05" in html
-    assert "Likely needs water now" in html
+    html = " ".join(m.proto.body for m in at.get("html"))
+    assert "WR05" not in html
+    assert "Your plant may need water" in html
 
 
 def test_review_watering_api_failure_shows_error_no_fake_result(monkeypatch):

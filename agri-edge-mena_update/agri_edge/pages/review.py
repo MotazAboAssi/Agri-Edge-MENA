@@ -1,4 +1,4 @@
-"""Final Submission — submits real disease/watering assessments when included."""
+"""Submit the included assessments and open the results page."""
 import streamlit as st
 
 from .. import state, api
@@ -10,9 +10,10 @@ def _submit() -> bool:
     if ss.get("watering_request_inflight"):
         return False
     ss.watering_error = None
+    ss.nutrient_error = None
 
     # Disease: already predicted on disease page (real API). No re-submit here.
-    if "disease" not in ss.skipped:
+    if ss.answers.get("C01") == "tomato" and "disease" not in ss.skipped:
         if not (ss.photo and ss.disease_result):
             ss.disease_error = ss.disease_error or "prediction_required"
             state.go("disease")
@@ -36,6 +37,16 @@ def _submit() -> bool:
         ss.watering_result = None
         ss.watering_error = None
 
+    ss.nutrient_result = None
+    if "nutrient" not in ss.skipped:
+        try:
+            with st.spinner(T("submitting")):
+                answers = api.build_nutrient_answers(ss.answers)
+                ss.nutrient_result = api.assess_nutrients(answers)
+        except Exception as exc:
+            ss.nutrient_error = str(exc)
+            return False
+
     ss.scenario = None
     state.go("results")
     return True
@@ -47,32 +58,41 @@ def render() -> None:
     heading(T("ready"), level="h-sm")
     heading(T("final_sub"), T("final_sub_text"), "h-lg")
 
-    disease_done = bool(ss.photo) and bool(ss.disease_result) and "disease" not in ss.skipped
-    disease_label = T("completed") if ss.disease_result else T("photo_staged")
-    watering_done = bool(ss.watering_result) and "watering" not in ss.skipped
-    watering_label = T("completed") if watering_done else T("completed")
-    mods = [
-        (T("st_disease"), "disease", disease_done, disease_label),
-        (T("st_watering"), "watering", ("watering" not in ss.skipped), watering_label),
-        (T("st_nutrient"), "nutrient", "nutrient" not in ss.skipped, T("completed")),
-    ]
-    rows = "".join(
-        f'<div class="row"><span class="t-sm" style="margin:0">{esc(name)}</span>'
-        f'{chip(ok_text, "ok") if ok else chip(T("skipped"), "skip")}</div>'
-        for name, _, ok, ok_text in mods)
+    a = ss.answers
+    water_required = ["W01", "W02", "W03", "W04"]
+    if a.get("W04") in ("mild", "severe"):
+        water_required.append("W05")
+    nutrient_required = ["N01", "N09", "N11", "N14", "N15"]
+    if a.get("N01") == "yes" or set(a.get("N03", [])) - {"green", "unsure"}:
+        nutrient_required.extend(["N02", "N04"])
+    ready = {"disease": bool(ss.photo and ss.disease_result),
+             "watering": all(a.get(q) for q in water_required),
+             "nutrient": all(a.get(q) for q in nutrient_required)}
+    rows = ""
+    for module, complete in ready.items():
+        if module == "disease" and a.get("C01") != "tomato":
+            badge = chip(T("not_applicable"), "skip")
+        elif module in ss.skipped:
+            badge = chip(T("skipped"), "skip")
+        else:
+            badge = chip(T("completed"), "ok") if complete else chip(T("needs_answers"), "warn")
+        rows += f'<div class="row"><span class="t-sm">{esc(T("st_" + module))}</span>{badge}</div>'
     st.markdown(f'<div class="card"><div class="t-lg" style="margin-top:0">{esc(T("included"))}</div>{rows}</div>',
                 unsafe_allow_html=True)
 
     ctx = " · ".join(ctx_parts(("C01", "C02", "C04")))
     st.markdown(f'<p class="body-md">{esc(T("skipped_note"))} {esc(T("crop"))}: {esc(ctx)}.</p>', unsafe_allow_html=True)
 
-    if ss.get("watering_error"):
-        st.markdown(f'<div class="banner err">{esc(T("watering_error"))} ({esc(str(ss.watering_error))})</div>', unsafe_allow_html=True)
+    submission_error = st.empty()
     if ss.get("disease_error") and "disease" not in ss.skipped and not ss.disease_result:
-        st.markdown(f'<div class="banner err">{esc(T("disease_error"))} ({esc(str(ss.disease_error))})</div>', unsafe_allow_html=True)
+        st.error(T("disease_error"))
 
     p = dock(skip=False, next_label=T("submit"), next_key="submit")
     if p["back"]:
         state.go("nutrient")
     if p["next"]:
         _submit()
+    if ss.get("nutrient_error") and "nutrient" not in ss.skipped:
+        submission_error.error(T("nutrient_error"))
+    elif ss.get("watering_error") and "watering" not in ss.skipped:
+        submission_error.error(T("watering_error"))

@@ -18,6 +18,8 @@ def init() -> None:
     ss.setdefault("disease_error", None)
     ss.setdefault("watering_result", None) # real watering assessment response
     ss.setdefault("watering_error", None)
+    ss.setdefault("nutrient_result", None)
+    ss.setdefault("nutrient_error", None)
     ss.setdefault("watering_request_inflight", False)
     ss.setdefault("skipped", set())       # {"disease", "watering", "nutrient"}
     ss.setdefault("errors", set())
@@ -37,10 +39,28 @@ def pick(d: dict) -> str:
     return d[lang()]
 
 
-def go(page: str) -> None:
+def navigate(page: str, *, revisit=()) -> None:
     st.session_state.page = page
+    st.session_state.revisit = set(revisit)
     st.session_state.errors = set()
+
+
+def go(page: str, *, revisit=()) -> None:
+    navigate(page, revisit=revisit)
     st.rerun()
+
+
+def advance_check(module, action):
+    index = PAGES.index(module)
+    if action == "back":
+        navigate(PAGES[index - 1])
+        return
+    skipped = st.session_state.skipped
+    if action == "skip":
+        skipped.add(module)
+    else:
+        skipped.discard(module)
+    navigate(PAGES[index + 1])
 
 
 def reset() -> None:

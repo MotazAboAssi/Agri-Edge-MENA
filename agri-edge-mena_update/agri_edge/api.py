@@ -228,10 +228,65 @@ def assess_watering(answers: dict[str, Any], *, strict: bool = False, timeout: f
         raise RuntimeError("Malformed JSON response from watering assessment API.") from exc
     if not isinstance(body, dict):
         raise RuntimeError("Malformed watering assessment response.")
+    # backend.main returns the result directly; watering_api wraps it in metadata.
+    if "result" not in body and "status_id" in body:
+        body = {"result": body}
     result = body.get("result")
     if not isinstance(result, dict):
         raise RuntimeError("Watering assessment response missing result.")
     for key in ("status_id", "status", "title"):
         if key not in result:
             raise RuntimeError("Watering assessment response missing required result fields.")
+    return body
+
+# Stable bilingual form values mapped to the nutrient API's answer codes.
+_NUTRIENT_VALUES = {
+    "C01": _WATERING_VALUE_MAP["C01"], "C02": _WATERING_VALUE_MAP["C02"],
+    "C03": _WATERING_VALUE_MAP["C03"], "C04": _WATERING_VALUE_MAP["C04"],
+    "N01": {},
+    "N02": {"older": "older_lower", "younger": "younger_upper"},
+    "N03": {"green": "normal_green", "pale": "pale_green", "brown": "brown_gray",
+            "purple": "purple_reddish", "mixed": "mixed_other"},
+    "N04": {"whole": "whole_leaf", "edges": "edges_tips", "spots": "distinct_spots"},
+    "N05": {"pale": "also_pale_yellow", "dark": "brown_dark", "normal": "normal_green"},
+    "N06": {"scorched": "brown_dry_scorched"}, "N07": {"dry": "dry_brown"},
+    "N08": {"curled": "curled_rolled", "distorted": "distorted_new_growth"},
+    "N09": {"stunted": "slow_stunted"}, "N10": {"damaged": "damaged_discolored"},
+    "N11": {"no": "none", "dark": "dark_spots", "fuzzy": "fuzzy_growth", "water": "water_soaked_patches"},
+    "N12": {"few": "few_old_leaves", "many": "many_on_one_plant", "several": "several_plants"},
+    "N13": {"gradual": "gradually_spreading", "rapid": "rapidly_worsening"},
+    "N14": _WATERING_VALUE_MAP["W01"], "N15": {"good": "normal", "standing": "standing_water"},
+    "N16": {"7d": "within_7_days", "8_30d": "8_to_30_days", "30d_plus": "over_30_days"},
+    "N17": {"heavy": "heavy_application_or_spill", "crust": "white_crust"},
+    "N18": {"ok": "suitable", "none": "not_sure"},
+    "N19": {"not_understood": "results_unclear", "expert": "expert_reviewed"},
+}
+
+
+def build_nutrient_answers(answers: dict[str, Any]) -> dict[str, Any]:
+    payload = {}
+    for code, mapping in _NUTRIENT_VALUES.items():
+        value = answers.get(code)
+        if not value:
+            continue
+        if answers.get("N01") == "no" and ("N02" <= code <= "N08" or code >= "N16"):
+            continue
+        if code == "N05" and "yellow" not in answers.get("N03", []):
+            continue
+        values = value if isinstance(value, list) else [value]
+        mapped = [mapping.get(v, "not_sure" if v == "unsure" else v) for v in values]
+        payload[code] = mapped if code in {"N03", "N04", "N11", "N17"} else mapped[0]
+    return payload
+
+
+def assess_nutrients(answers: dict[str, Any], timeout: float = 30.0) -> dict[str, Any]:
+    resp = requests.post(get_api_base_url() + "/assessments/nutrients",
+                         json={"answers": answers}, timeout=timeout)
+    if resp.status_code >= 400:
+        raise RuntimeError(_http_error_message(resp))
+    body = resp.json()
+    result = body.get("result") if isinstance(body, dict) else None
+    if not isinstance(result, dict) or not all(isinstance(result.get(k), str) for k in
+            ("status_id", "title", "title_ar", "next_step", "next_step_ar")):
+        raise RuntimeError("Malformed nutrient assessment response.")
     return body

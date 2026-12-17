@@ -133,9 +133,25 @@ def _watering(a: dict, backend: dict | None = None) -> Module:
         B("Reported observations do not point to a watering problem.", "لا تشير الملاحظات المبلغ عنها إلى مشكلة في الري."))
 
 
-def _nutrient(a: dict) -> Module:
+def _nutrient(a: dict, backend: dict | None = None) -> Module:
     if a.get("_skipped"):
         return Module("skipped")
+    if backend:
+        result = backend["result"]
+        def fields(key):
+            items = []
+            for code, value in result.get(key, {}).items():
+                detail = ", ".join(value) if isinstance(value, list) else value
+                text = f"{code}: {detail}".replace("_", " ")
+                items.append(B(text, text))
+            return items
+
+        return Module("completed", B(result["title"], result["title_ar"]), result["status_id"],
+                      text=B(result["next_step"], result["next_step_ar"]),
+                      evidence=fields("observed_evidence"),
+                      warnings=[B(w.replace("_", " "), w.replace("_", " "))
+                                for w in result.get("context_warnings", [])],
+                      missing=fields("missing_or_conflicting_fields"))
     yellow = "yellow" in a.get("N03", [])
     if a.get("N01") == "no":
         return Module("completed", B("No Obvious Nutrient Signs", "لا توجد علامات واضحة لنقص العناصر"), "no_nutrient_signs", "RULE-N-00", "ok",
@@ -167,12 +183,12 @@ REFERENCE = {"W01": "dry", "W04": "mild", "W05": "midday", "N01": "yes", "N02": 
              "N03": ["yellow"], "N04": "between_veins", "N05": "greener"}
 
 
-def evaluate(answers: dict, skipped: set, has_photo: bool, scenario: str | None, disease_prediction: dict | None = None, watering_result: dict | None = None) -> dict:
+def evaluate(answers: dict, skipped: set, has_photo: bool, scenario: str | None, disease_prediction: dict | None = None, watering_result: dict | None = None, nutrient_result: dict | None = None) -> dict:
     """Return {'scenario': id, 'banner': (kind, text)|None, 'disease':Module, 'watering':..., 'nutrient':...}."""
     a_w = dict(answers, _skipped="watering" in skipped)
     a_n = dict(answers, _skipped="nutrient" in skipped)
     d = _disease(has_photo and "disease" not in skipped, disease_prediction)
-    w, n = _watering(a_w, watering_result), _nutrient(a_n)
+    w, n = _watering(a_w, watering_result), _nutrient(a_n, nutrient_result)
 
     auto = "all"
     if answers.get("C01") == "other":
@@ -216,7 +232,8 @@ def evaluate(answers: dict, skipped: set, has_photo: bool, scenario: str | None,
         out["banner"] = ("warn", B("Insufficient Information — Missing leaf-age or pattern.", "معلومات غير كافية — نقص في عمر الورقة أو النمط."))
     elif sc == "unsupported":
         out["banner"] = ("err", B("Unsupported Scope — Outside V4 tomato scope.", "نطاق غير مدعوم — خارج نطاق V4 للطماطم."))
-        out["disease"] = out["watering"] = out["nutrient"] = SKIPPED
+        out["disease"] = out["watering"] = SKIPPED
+        out["nutrient"] = n if nutrient_result and not scenario else SKIPPED
     elif sc == "conflict":
         out["banner"] = ("warn", B("Conflicting Evidence — Soil is reported dry while leaf signs point to excess moisture. Confirm moisture & lab test.",
                                    "أدلة متعارضة — التربة جافة حسب التقرير بينما تشير الأوراق إلى رطوبة زائدة. تأكد من الرطوبة وأجرِ فحصاً مخبرياً."))
