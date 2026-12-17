@@ -2,12 +2,16 @@ from contextlib import asynccontextmanager
 from io import BytesIO
 from pathlib import Path
 from threading import Lock
+from typing import Any
 
 import torch
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from PIL import Image, UnidentifiedImageError
+from pydantic import BaseModel
 
-from backend.watering_api import router as watering_router
+from backend.nutrients_api import router as nutrients_router
+from backend.agriedge import assess_watering
+from backend.agriedge.knowledge import KnowledgeError
 from vision.dataset import CLASS_NAMES, build_transforms
 from vision.yolo_train import YOLOClassifier
 
@@ -30,6 +34,12 @@ _, eval_transform = build_transforms(
     mean=(0.0, 0.0, 0.0),
     std=(1.0, 1.0, 1.0),
 )
+
+
+class WateringAssessmentRequest(BaseModel):
+    """Answers keyed by the stable questionnaire codes (C01, C02, W01, ...)."""
+
+    answers: dict[str, Any]
 
 
 @asynccontextmanager
@@ -79,7 +89,8 @@ app = FastAPI(
     lifespan=lifespan
 )
 
-app.include_router(watering_router)
+
+app.include_router(nutrients_router)
 
 
 @app.get("/")
@@ -88,7 +99,7 @@ def home():
         "message": "Agri-Edge MENA Vision + Knowledge API",
         "model": "YOLO26n-cls",
         "run": "run_02",
-        "endpoints": ["/health", "/predict", "/assessments/watering", "/assessments/watering/questions"]
+        "endpoints": ["/health", "/predict", "/assessments/watering", "/assessments/nutrients", "/assessments/nutrients/questions"]
     }
 
 
@@ -164,3 +175,21 @@ def predict(file: UploadFile = File(...)):
             for i, name in enumerate(CLASS_NAMES)
         }
     }
+
+
+@app.post("/assessments/watering", tags=["Knowledge Base"])
+def watering_assessment(payload: WateringAssessmentRequest):
+    """Run the deterministic tomato watering rules against questionnaire answers.
+
+    Invalid or missing answers are represented in the returned validation fields;
+    the KB does not invent answers or irrigation quantities.
+    """
+    try:
+        result = assess_watering(payload.answers)
+    except KnowledgeError as exc:
+        raise HTTPException(
+            status_code=500,
+            detail="Watering knowledge base could not be loaded."
+        ) from exc
+
+    return result.to_dict()
