@@ -1,17 +1,27 @@
 from pathlib import Path
+import sys
 
 from streamlit.testing.v1 import AppTest
 
 ROOT = Path(__file__).resolve().parents[1]
 APP = ROOT / "app.py"
 ASSET = ROOT / "assets" / "leaf_sample.jpg"
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+from agri_edge import api
 
 
 def _click(at, key):
     [b for b in at.button if b.key == key][0].click().run()
 
 
-def _run_lang(lang):
+def _mock_watering_ok(*a, **k):
+    return {"module":"watering","rule_version":"2.0.0","result":{"status_id":"WR10","status":"no_action","title":"No clear watering action needed now","reason":"r","caution":"","next_steps":[],"observed_evidence":[],"context_warnings":[],"missing_or_conflicting_fields":[],"validation_issues":[]}}
+
+
+def _run_lang(lang, monkeypatch=None):
+    if monkeypatch:
+        monkeypatch.setattr(api, "assess_watering", _mock_watering_ok)
     at = AppTest.from_file(str(APP), default_timeout=30).run()
     assert not at.exception, at.exception
     if lang == "ar":
@@ -26,7 +36,7 @@ def _run_lang(lang):
     _click(at, "dock_ctx")
     assert at.session_state.page == "disease", at.session_state.page
     assert not at.exception
-    # disease: skip
+    # disease: skip (real prediction not required when skipping)
     _click(at, "dock_skip")
     assert at.session_state.page == "watering"
     assert not at.exception, at.exception
@@ -61,12 +71,12 @@ def _run_lang(lang):
     assert not at.exception
 
 
-def test_flow_en():
-    _run_lang("en")
+def test_flow_en(monkeypatch):
+    _run_lang("en", monkeypatch)
 
 
-def test_flow_ar():
-    _run_lang("ar")
+def test_flow_ar(monkeypatch):
+    _run_lang("ar", monkeypatch)
 
 
 def test_photo_state():

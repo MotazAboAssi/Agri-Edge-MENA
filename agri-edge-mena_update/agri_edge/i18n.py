@@ -15,6 +15,12 @@ S = {
  "st_nutrient": ("Nutrient Screening", "فحص العناصر الغذائية"),
  # disease
  "disease_title": ("Disease Classification", "تصنيف الأمراض"),
+ "disease_submit": ("Run Disease Classification", "تشغيل تصنيف المرض"),  # [AR-DRAFT]
+ "disease_running": ("Submitting photo to disease model...", "جارٍ إرسال الصورة إلى نموذج المرض..."),  # [AR-DRAFT]
+ "disease_ready": ("Backend prediction ready", "تنبؤ الخادم جاهز"),  # [AR-DRAFT]
+ "disease_error": ("Could not classify the photo.", "تعذّر تصنيف الصورة."),  # [AR-DRAFT]
+ "disease_retry": ("Try again", "حاول مرة أخرى"),  # [AR-DRAFT]
+ "disease_need_prediction": ("Run disease classification before continuing, or tap Skip.", "شغّل تصنيف المرض قبل المتابعة، أو اضغط تخطي."),  # [AR-DRAFT]
  "add_photo": ("Add Tomato Leaf Photo", "أضف صورة ورقة طماطم"),
  "take_photo": ("Take Photo", "التقاط صورة"),
  "gallery": ("Choose from Gallery", "اختيار من المعرض"),
@@ -25,11 +31,11 @@ S = {
  "disease_sub": ("Provide a photo of a tomato leaf for disease classification. Your photo stays on this device until the final step.",
                  "قدّم صورة لورقة طماطم لتصنيف الأمراض. تبقى صورتك محفوظة على هذا الجهاز حتى الخطوة النهائية."),  # EN: [EN-DRAFT] (EN frame has no subtitle)
  "photo_hint": ("Choose a clear, well-lit photo of a single tomato leaf.", "اختر صورة واضحة وجيدة الإضاءة لورقة طماطم واحدة."),  # EN: [EN-DRAFT]
- "photo_note": ("Photos are saved locally on your device while you complete the three steps. Final submission happens after Nutrient Screening.",
-                "تُحفظ الصور محلياً على جهازك أثناء إكمال الخطوات الثلاث. يتم الإرسال النهائي بعد فحص العناصر الغذائية."),  # EN: [EN-DRAFT]
+ "photo_note": ("The selected photo is sent to the local Agri-Edge prediction API when you run disease classification. No Grad-CAM or treatment advice is provided.",
+                "يتم إرسال الصورة المحددة إلى واجهة تنبؤ Agri-Edge المحلية عند تشغيل تصنيف المرض. لا يتم توفير Grad-CAM أو نصيحة علاجية."),  # [AR-DRAFT]
  "staged_chip": ("Staged", "مجهّزة"),  # EN: [EN-DRAFT]
- "staged_msg": ("Photo staged locally. Tap Next to continue to Watering Assessment.",
-                "تم تجهيز الصورة محلياً. اضغط على التالي للمتابعة إلى تقييم الري."),  # EN: [EN-DRAFT]
+ "staged_msg": ("Photo staged locally. Run disease classification to get a real backend prediction.",
+                "تم تجهيز الصورة محلياً. شغّل تصنيف المرض للحصول على تنبؤ حقيقي من الخادم."),  # [AR-DRAFT]
  "soil_suffix": (" soil", ""),
  "upload_label": ("Upload a leaf photo", "ارفع صورة الورقة"),  # [AR-DRAFT]
  # watering
@@ -86,19 +92,31 @@ S = {
  "crop": ("Crop", "المحصول"),
  "submit": ("Submit Assessment", "إرسال التقييم"),
  "submitting": ("Submitting assessment…", "جارٍ إرسال التقييم…"),
+ "watering_error": ("Could not complete watering assessment.", "تعذّر إكمال تقييم الري."),  # [AR-DRAFT]
+ "watering_result_title": ("Watering assessment result", "نتيجة تقييم الري"),  # [AR-DRAFT]
  # results
- "mock_badge": ("MOCK BACKEND DATA", "بيانات تجريبية من الخادم"),
+ "mock_badge": ("PREVIEW / MIXED DATA", "معاينة / بيانات مختلطة"),  # [AR-DRAFT]
  "r_title": ("Assessment Results", "نتائج التقييم"),
- "r_sub": ("Unified decision-support summary returned by the backend for your submitted modules.",
-           "ملخص موحد لدعم القرار أعاده الخادم للوحدات التي أرسلتها."),
+ "r_sub": ("Decision-support summary for your submitted modules. Disease classification uses the real prediction API when available; watering/nutrient sections may still be local previews.",
+           "ملخص دعم القرار للوحدات التي أرسلتها. يستخدم تصنيف المرض واجهة التنبؤ الحقيقية عند توفرها؛ وقد تظل أقسام الري/العناصر معاينات محلية."),  # [AR-DRAFT]
  "r_preview": ("Preview Result State (Mock)", "معاينة حالة النتيجة (تجريبي)"),
  "r_summary": ("Assessment Summary", "ملخص التقييم"),
  "r_summary_text": ("Each completed module is reported independently below based on your submitted photo and observations.",
                     "يُعرض كل نموذج مكتمل بشكل مستقل أدناه استناداً إلى صورتك وملاحظاتك."),
  "m_disease": ("Disease", "الأمراض"), "m_watering": ("Watering", "الري"), "m_nutrients": ("Nutrients", "العناصر"),
  "submitted_photo": ("Submitted Photo", "الصورة المرسلة"),
- "gradcam": ("Grad-CAM Overlay", "طبقة Grad-CAM"),
- "r_explain": ("Backend Explanation & Advice", "شرح ونصائح الخادم"),
+ "prediction_result": ("Prediction Result", "نتيجة التنبؤ"),  # [AR-DRAFT]
+ "predicted_class": ("Predicted class", "الفئة المتوقعة"),  # [AR-DRAFT]
+ "confidence": ("Confidence", "الثقة"),  # [AR-DRAFT]
+ "probabilities": ("Class probabilities", "احتمالات الفئات"),  # [AR-DRAFT]
+ "model_meta": ("Model metadata", "بيانات النموذج"),  # [AR-DRAFT]
+ "api_unavailable": ("Prediction API unavailable. Check that the backend is running and try again.", "واجهة التنبؤ غير متاحة. تأكد من تشغيل الخادم ثم حاول مرة أخرى."),  # [AR-DRAFT]
+ "invalid_image": ("The selected image is invalid or unreadable.", "الصورة المحددة غير صالحة أو غير قابلة للقراءة."),  # [AR-DRAFT]
+ "image_too_large": ("Image is too large. Maximum size is 10 MB.", "الصورة كبيرة جداً. الحد الأقصى 10 ميجابايت."),  # [AR-DRAFT]
+ "image_too_many_pixels": ("Image dimensions are too large. Maximum is 20 megapixels.", "أبعاد الصورة كبيرة جداً. الحد الأقصى 20 ميجابكسل."),  # [AR-DRAFT]
+ "bad_image_type": ("Unsupported image type. Use JPG, PNG, or WEBP.", "نوع الصورة غير مدعوم. استخدم JPG أو PNG أو WEBP."),  # [AR-DRAFT]
+ "malformed_response": ("The prediction service returned an invalid response.", "أرجعت خدمة التنبؤ استجابة غير صالحة."),  # [AR-DRAFT]
+ "r_explain": ("Prediction Details", "تفاصيل التنبؤ"),  # [AR-DRAFT]
  "r_evidence": ("Evidence & Next Steps", "الأدلة والخطوات التالية"),
  "r_next": ("Recommended Next Steps", "الخطوات التالية الموصى بها"),
  "r_sources": ("Source References & Submitted Info", "المراجع والمعلومات المرسلة"),

@@ -3,7 +3,7 @@ import streamlit as st
 from .. import state
 from ..components import T, app_bar, heading, stepper, ask, dock, banner, esc, clear, ctx_parts
 
-ADDL = ["W09", "W10", "W11", "W12", "W13", "W14"]   # W15 is its own always-visible section (see design)
+ADDL = ["W09", "W10", "W11", "W12", "W13"]   # W15 always visible; W14 conditional (see render)
 
 
 def ctx_summary() -> str:
@@ -37,11 +37,11 @@ def render() -> None:
     # W15 — warning signs stay reachable at all times
     with st.container(key="card_w15"):
         ask("W15")
-    # Section C — watering history (W07 rain only for soil-based systems)
+    # Section C — watering history (W07 rain only for rain-exposed soil systems: open field/container)
     with st.container(key="card_wc"):
         heading(T("sec_c"), level="t-lg")
         ask("W06")
-        if A.get("C02") != "hydroponic":
+        if A.get("C02") in ("open_field", "container"):
             ask("W07")
         else:
             clear("W07")
@@ -49,6 +49,11 @@ def render() -> None:
 
     with st.expander(f'{T("addl")} · {T("optional")}'):
         st.markdown(f'<p class="body-md">{esc(T("addl_sub"))}</p>', unsafe_allow_html=True)
+        # W14 only when root zone is dry AND last irrigation was recent (canonical backend visibility)
+        if A.get("W01") == "dry" and A.get("W06") in ("24h", "1_2d"):
+            ask("W14")
+        else:
+            clear("W14")
         for q in ADDL:
             ask(q)
 

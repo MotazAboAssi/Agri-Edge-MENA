@@ -13,6 +13,12 @@ def init() -> None:
     ss.setdefault("photo", None)          # staged leaf photo bytes
     ss.setdefault("photo_mode", None)     # "camera" | "gallery" | None
     ss.setdefault("photo_meta", None)     # {"name": str, "size": int} of the staged photo
+    ss.setdefault("photo_content_type", None)
+    ss.setdefault("disease_result", None) # real /predict response
+    ss.setdefault("disease_error", None)
+    ss.setdefault("watering_result", None) # real watering assessment response
+    ss.setdefault("watering_error", None)
+    ss.setdefault("watering_request_inflight", False)
     ss.setdefault("skipped", set())       # {"disease", "watering", "nutrient"}
     ss.setdefault("errors", set())
     ss.setdefault("scenario", None)       # QA override on results page
