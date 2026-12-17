@@ -147,7 +147,8 @@ def answered_count(qids: list[str]) -> int:
 
 
 # ───────────── navigation dock ─────────────
-def dock(*, back: bool = True, skip: bool = True, next_label: str | None = None, next_key: str = "next") -> dict:
+def dock(*, back: bool = True, skip: bool = True, next_label: str | None = None,
+         next_key: str = "next", on_action=None) -> dict:
     """Sticky bottom dock. Equal-width pill buttons (Back / Skip / Next) like the design;
     a lone button (e.g. Continue) spans the full width. Returns which buttons were pressed."""
     pressed = {"back": False, "skip": False, "next": False}
@@ -156,11 +157,13 @@ def dock(*, back: bool = True, skip: bool = True, next_label: str | None = None,
         cols = st.columns(n) if n > 1 else [st.container()]
         i = 0
         if back:
-            pressed["back"] = cols[i].button(T("back"), key="dock_back", width="stretch")
+            pressed["back"] = cols[i].button(T("back"), key="dock_back", width="stretch",
+                                             on_click=on_action, args=("back",))
             i += 1
         if skip:
-            pressed["skip"] = cols[i].button(T("skip"), key="dock_skip", type="tertiary", width="stretch")
+            pressed["skip"] = cols[i].button(T("skip"), key="dock_skip", type="tertiary", width="stretch",
+                                             on_click=on_action, args=("skip",))
             i += 1
         pressed["next"] = cols[i].button(next_label or T("next"), key=f"dock_{next_key}",
-                                         type="primary", width="stretch")
+                                         type="primary", width="stretch", on_click=on_action, args=("next",))
     return pressed

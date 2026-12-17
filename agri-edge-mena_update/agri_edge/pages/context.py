@@ -17,4 +17,7 @@ def render() -> None:
         if missing:
             st.session_state.errors = missing
             st.rerun()
+        if st.session_state.answers["C01"] != "tomato":
+            st.session_state.disease_result = None
+            st.session_state.disease_error = None
         state.go("disease")

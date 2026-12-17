@@ -1,134 +1,130 @@
-"""Assessment Results (disease uses real /predict response when available)."""
+"""Farmer-facing results for the submitted assessments."""
 import streamlit as st
 
-from .. import state, rules
-from ..components import T, app_bar, heading, banner, chip, esc
-
-KIND_CHIP = {"info": "info", "warn": "warn", "err": "err", "ok": "ok"}
-
-
-def _bul(items: list) -> str:
-    return "".join(f"<li>{esc(state.pick(i))}</li>" for i in items)
+from .. import state, watering_ar
+from ..components import T, app_bar, heading, esc
+from ..questions import QS, label
+from .disease import render_photo_result
 
 
-def _module_card(heading_key: str, m: rules.Module) -> None:
-    st.markdown(f'<div class="t-lg">{esc(T(heading_key))}</div>', unsafe_allow_html=True)
-    if m.state == "skipped":
-        st.markdown(f'<div class="card low"><span class="chip skip">{esc(T("skipped"))}</span>'
-                    f'<p class="body-md" style="margin-top:8px">{esc(T("skipped_note"))}</p></div>', unsafe_allow_html=True)
+def _items(texts):
+    return "".join(f"<li>{esc(text)}</li>" for text in texts if text)
+
+
+def _card(section, title, explanation="", steps=()):
+    actions = ""
+    if steps:
+        actions = (f'<div class="t-sm">{esc(T("r_next"))}</div>'
+                   f'<ul class="body-md">{_items(steps)}</ul>')
+    st.html(f'<section class="card"><div class="t-sm">{esc(T(section))}</div>'
+            f'<h3 class="h-sm">{esc(title)}</h3>'
+            + (f'<p class="body-md">{esc(explanation)}</p>' if explanation else "")
+            + actions + '</section>')
+
+
+def _edit_questions(page, codes):
+    fields = list(dict.fromkeys(code for code in codes if code in QS))
+    if not fields:
         return
-    meta = ""
-    if m.status_id:
-        meta = (f'<div class="mono" style="margin:6px 0">status_id: {esc(m.status_id)}'
-                + (f' · {esc(m.rule_id)}' if m.rule_id else "") + "</div>")
-    st.markdown(
-        f'<div class="card"><div class="h-sm" style="margin-top:0">{esc(state.pick(m.title))}</div>{meta}'
-        f'<p class="body-md" style="color:var(--on-surface)">{esc(state.pick(m.text))}</p></div>',
-        unsafe_allow_html=True)
+    questions = [QS[code].ar if state.is_rtl() else QS[code].en for code in fields]
+    st.html(f'<div class="t-sm">{esc(T("recheck_answers"))}</div>'
+            f'<ul class="body-md">{_items(questions)}</ul>')
+    if st.button(T("edit_answers"), key=f"edit_{page}"):
+        state.go("context" if fields[0].startswith("C") else page, revisit=fields)
 
 
-def _prediction_block(pred: dict) -> None:
-    probs = pred.get("probabilities", {}) if isinstance(pred, dict) else {}
-    try:
-        conf_pct = f"{float(pred.get('confidence')) * 100:.2f}%"
-    except Exception:
-        conf_pct = str(pred.get("confidence"))
-    rows = ""
-    for name in ("Healthy", "Late Blight", "Leaf Mold"):
-        val = probs.get(name)
-        if val is None:
+def _watering(body):
+    result = body.get("result", body)
+    title, reason = result["title"], result.get("reason", "")
+    caution = result.get("caution", "")
+    messages = {}
+    if state.is_rtl():
+        title, reason, caution = watering_ar.FINDINGS.get(result["status_id"], (title, reason, caution))
+        messages = watering_ar.MESSAGES
+    elif result["status_id"] == "WR05":
+        title, reason = T("dry_title"), T("dry_reason")
+    steps = [messages.get(s.get("id"), s["text"]) for s in result.get("next_steps", [])]
+    _card("m_watering", title, reason, steps)
+    _edit_questions("watering", (i["field"] for i in result.get("missing_or_conflicting_fields", [])))
+    notes = [messages.get(w.get("id"), w["text"]) for w in result.get("context_warnings", []) if w.get("text")]
+    if caution:
+        notes.append(caution)
+    if notes:
+        with st.expander(T("watering_notes")):
+            st.html(f'<ul class="body-md">{_items(notes)}</ul>')
+
+
+def _nutrient(result, answers):
+    arabic = state.is_rtl()
+    title = result["title_ar" if arabic else "title"]
+    next_step = result["next_step_ar" if arabic else "next_step"]
+    if result["status_id"] == "NR01" and result.get("missing_or_conflicting_fields"):
+        title = T("nutrient_recheck")
+        next_step = T("review_observations")
+    elif result["status_id"] == "NR08":
+        title = T("mixed_signs")
+    elif result["status_id"] == "NR09":
+        title = T("no_clear_signs")
+    _card("m_nutrients", title, steps=[next_step])
+
+    issues = result.get("missing_or_conflicting_fields", {})
+    _edit_questions("nutrient", issues)
+
+    notes = [T(w) for w in result.get("context_warnings", []) if w in NUTRIENT_WARNINGS]
+    observations = []
+    for code in result.get("observed_evidence", {}):
+        if code not in QS or code not in answers:
             continue
-        try:
-            pct = float(val) * 100
-            label = f"{pct:.2f}%"
-            width = max(0.0, min(100.0, pct))
-        except Exception:
-            label = str(val)
-            width = 0.0
-        rows += (
-            f'<div class="row"><span>{esc(name)}</span><span class="mono">{esc(label)}</span></div>'
-            f'<div style="background:var(--surface-low);border-radius:999px;height:8px;overflow:hidden;margin:4px 0 10px 0;">'
-            f'<div style="width:{width:.2f}%;height:8px;background:var(--primary);"></div></div>'
-        )
-    st.markdown(
-        f'<div class="card"><div class="t-lg" style="margin-top:0">{esc(T("prediction_result"))}</div>'
-        f'<div class="row"><span>{esc(T("predicted_class"))}</span><span class="chip info">{esc(str(pred.get("class_name","")))}</span></div>'
-        f'<div class="row"><span>{esc(T("confidence"))}</span><span class="mono">{esc(conf_pct)}</span></div>'
-        f'<div class="mono">{esc(T("model_meta"))}: {esc(str(pred.get("model","")))} / run {esc(str(pred.get("run","")))}</div>'
-        f'<div class="t-sm" style="margin-top:12px">{esc(T("probabilities"))}</div>{rows}</div>',
-        unsafe_allow_html=True,
-    )
+        q = QS[code]
+        values = answers[code] if isinstance(answers[code], list) else [answers[code]]
+        labels = [label(q.opts, v, state.lang()) for v in values]
+        answer = ("، " if arabic else ", ").join(labels)
+        observations.append(f'{q.ar if arabic else q.en} {answer}')
+    if notes or observations:
+        with st.expander(T("nutrient_notes")):
+            st.html(f'<ul class="body-md">{_items(notes + observations)}</ul>')
 
 
-def render() -> None:
+NUTRIENT_WARNINGS = {"N11_unassessed", "N17_unassessed", "ph_may_affect_availability",
+                     "slow_drainage", "unsupported_or_unknown_scope", "vein_color_unverified"}
+
+
+def render():
     ss = st.session_state
     app_bar()
-    pred = ss.get("disease_result")
-    has_real_disease = bool(pred) and "disease" not in ss.skipped
-    has_real_watering = bool(ss.get("watering_result")) and "watering" not in ss.skipped
-    if (not has_real_disease and "disease" not in ss.skipped) or ("watering" not in ss.skipped and not has_real_watering) or ss.get("scenario"):
-        st.markdown(f'<span class="badge-mock">{esc(T("mock_badge"))}</span>', unsafe_allow_html=True)
-    heading(T("r_title"), T("r_sub"), "h-lg")
-
-    ids = [sid for sid, *_ in rules.SCENARIOS]
-    names = {sid: (ar if state.is_rtl() else en) for sid, en, ar in rules.SCENARIOS}
-    watering_res = ss.get("watering_result")
-    base = rules.evaluate(ss.answers, ss.skipped, bool(ss.photo), None, pred, watering_res)
-    cur = ss.scenario or base["auto"]
-    with st.expander(T("r_preview")):
-        pick = st.selectbox(T("r_preview"), ids, index=ids.index(cur), format_func=lambda s: f"{ids.index(s)+1}. {names[s]}",
-                            label_visibility="collapsed", key="scenario_ctl")
-        ss.scenario = None if pick == base["auto"] else pick
-    res = rules.evaluate(ss.answers, ss.skipped, bool(ss.photo), ss.scenario, pred, watering_res)
-
-    if res["banner"]:
-        banner(state.pick(res["banner"][1]), res["banner"][0])
-
-    d, w, n = res["disease"], res["watering"], res["nutrient"]
-    def st_chip(m): return chip(T("skipped"), "skip") if m.state == "skipped" else chip(T("completed"), "ok")
-    st.markdown(
-        f'<div class="card"><div class="t-lg" style="margin-top:0">{esc(T("r_summary"))}</div>'
-        f'<div class="mono">rule_version: v4.0</div><p class="body-md">{esc(T("r_summary_text"))}</p>'
-        f'<div class="row"><span>{esc(T("m_disease"))}</span>{st_chip(d)}</div>'
-        f'<div class="row"><span>{esc(T("m_watering"))}</span>{st_chip(w)}</div>'
-        f'<div class="row"><span>{esc(T("m_nutrients"))}</span>{st_chip(n)}</div></div>', unsafe_allow_html=True)
-
-    # Disease classification
-    _module_card("st_disease", d)
-    if d.state != "skipped":
-        if ss.photo:
-            st.image(ss.photo, caption=T("submitted_photo"), width="stretch")
-        if pred:
-            _prediction_block(pred)
-        elif d.evidence or d.steps:
-            with st.expander(T("r_explain")):
-                st.markdown(f"<ul class='body-md'>{_bul(d.evidence + d.steps)}</ul>", unsafe_allow_html=True)
-
-    # Watering
-    _module_card("st_watering", w)
-    if w.state != "skipped" and (w.evidence or w.steps):
-        with st.expander(T("r_evidence")):
-            st.markdown(f"<ul class='body-md'>{_bul(w.evidence + w.steps)}</ul>", unsafe_allow_html=True)
-
-    # Nutrients
-    _module_card("st_nutrient", n)
-    if n.state != "skipped":
-        with st.expander(T("r_evidence")):
-            body = ""
-            for key, items in (("observed_evidence", n.evidence), ("context_warnings", n.warnings),
-                               ("missing_or_conflicting_fields", n.missing)):
-                if items:
-                    body += f'<div class="mono">{key}</div><ul class="body-md">{_bul(items)}</ul>'
-            st.markdown(body or '<p class="body-md">—</p>', unsafe_allow_html=True)
-        if n.steps:
-            with st.expander(T("r_next")):
-                st.markdown(f"<ul class='body-md'>{_bul(n.steps)}</ul>", unsafe_allow_html=True)
-
-    with st.expander(T("r_sources")):
-        st.json({k: v for k, v in ss.answers.items()}, expanded=False)
-
-    banner(T("r_disclaimer"), "warn")
-    st.markdown(f'<p class="body-sm">{esc(T("r_note"))}</p>', unsafe_allow_html=True)
+    heading(T("r_title"), level="h-lg")
+    has_photo_result = ss.answers.get("C01") == "tomato" and ss.disease_result and "disease" not in ss.skipped
+    if has_photo_result:
+        render_photo_result(ss.disease_result, ss.photo)
+    water = ss.watering_result if "watering" not in ss.skipped else None
+    nutrient = ss.nutrient_result["result"] if ss.nutrient_result and "nutrient" not in ss.skipped else None
+    water_out = bool(water and water.get("result", water)["status_id"] == "WR01")
+    nutrient_out = bool(nutrient and "unsupported_or_unknown_scope" in nutrient.get("context_warnings", []))
+    if water_out or nutrient_out:
+        section = "scope_both" if water_out and nutrient_out else ("m_watering" if water_out else "m_nutrients")
+        crop, system = ss.answers.get("C01"), ss.answers.get("C02")
+        reasons = []
+        if crop == "other":
+            reasons.append(T("scope_other"))
+        elif crop != "tomato":
+            reasons.append(T("scope_crop_unknown"))
+        if system == "hydroponic":
+            reasons.append(T("scope_soilless"))
+        elif system not in {"open_field", "greenhouse", "container"}:
+            reasons.append(T("scope_system_unknown"))
+        _card(section, T("scope_title"), " ".join(reasons))
+        if st.button(T("scope_edit"), key="edit_growing_details"):
+            state.go("context")
+    if water and not water_out:
+        _watering(water)
+    if nutrient and not nutrient_out:
+        _nutrient(nutrient, ss.answers)
+    names = [T(k) for module, k in (("disease", "m_disease"), ("watering", "m_watering"),
+                                     ("nutrient", "m_nutrients")) if module in ss.skipped]
+    if names:
+        st.caption(T("skipped") + " · " + ("، " if state.is_rtl() else ", ").join(names))
+    if has_photo_result or (water and not water_out) or (nutrient and not nutrient_out):
+        st.caption(T("r_disclaimer"))
     if st.button(T("r_restart"), type="primary", width="stretch", key="restart"):
         state.reset()
         st.rerun()

@@ -1,7 +1,11 @@
 """Disease Classification — real backend prediction via POST /predict."""
 from __future__ import annotations
 
+import base64
+from io import BytesIO
+
 import streamlit as st
+from PIL import Image, ImageOps
 
 from .. import state, icons, api
 from ..components import T, app_bar, heading, stepper, dock, banner, esc
@@ -91,56 +95,53 @@ def _error_message(code_or_msg: str | None) -> str:
     # network / http / malformed / other
     low = str(code_or_msg).lower()
     if "malformed" in low or "json" in low or "missing" in low:
-        return f'{T("malformed_response")} ({code_or_msg})'
+        return T("malformed_response")
     if "connection" in low or "timed out" in low or "failed to establish" in low or "unreachable" in low:
-        return f'{T("api_unavailable")} ({code_or_msg})'
-    return f'{T("disease_error")} ({code_or_msg})'
+        return T("api_unavailable")
+    return T("disease_error")
 
 
-def _render_prediction(result: dict) -> None:
-    probs = result.get("probabilities", {}) if isinstance(result, dict) else {}
-    conf = result.get("confidence")
-    try:
-        conf_pct = f"{float(conf) * 100:.2f}%"
-    except Exception:
-        conf_pct = str(conf)
-    rows = ""
-    for name in api.CLASS_NAMES:
-        val = probs.get(name)
+def render_photo_result(result: dict, photo: bytes | None) -> None:
+    findings = {"Healthy": "leaf_healthy", "Late Blight": "leaf_blight", "Leaf Mold": "leaf_mold"}
+    key = findings.get(result.get("class_name"), "leaf_unclear")
+    confidence = float(result["confidence"])
+    score = T("leaf_confidence", score=f"{confidence:.1%}")
+    thumbnail = ""
+    if photo:
         try:
-            pct = float(val) * 100
-            label = f"{pct:.2f}%"
-            width = max(0.0, min(100.0, pct))
-        except Exception:
-            label = str(val)
-            width = 0.0
-        rows += (
-            f'<div class="row"><span>{esc(name)}</span><span class="mono">{esc(label)}</span></div>'
-            f'<div style="background:var(--surface-low);border-radius:999px;height:8px;overflow:hidden;margin:4px 0 10px 0;">'
-            f'<div style="width:{width:.2f}%;height:8px;background:var(--primary);"></div></div>'
-        )
-    st.markdown(
-        f'<div class="card"><div class="t-lg" style="margin-top:0">{esc(T("prediction_result"))}</div>'
-        f'<div class="row"><span>{esc(T("predicted_class"))}</span><span class="chip info">{esc(str(result.get("class_name","")))}</span></div>'
-        f'<div class="row"><span>{esc(T("confidence"))}</span><span class="mono">{esc(conf_pct)}</span></div>'
-        f'<div class="mono">{esc(T("model_meta"))}: {esc(str(result.get("model","")))} / run {esc(str(result.get("run","")))}</div>'
-        f'<div class="t-sm" style="margin-top:12px">{esc(T("probabilities"))}</div>{rows}</div>',
-        unsafe_allow_html=True,
-    )
+            with Image.open(BytesIO(photo)) as image:
+                image.thumbnail((192, 192), Image.Resampling.LANCZOS)
+                preview = ImageOps.exif_transpose(image).convert("RGB")
+                buffer = BytesIO()
+                preview.save(buffer, format="JPEG", quality=86)
+            data = base64.b64encode(buffer.getvalue()).decode("ascii")
+            thumbnail = (f'<img class="leaf-thumbnail" alt="{esc(T("submitted_photo"))}" '
+                         f'src="data:image/jpeg;base64,{data}">')
+        except (OSError, ValueError):
+            st.caption(T("invalid_image"))
+    st.html(f'<section class="card leaf-result"><div><div class="t-sm">{esc(T("leaf_photo"))}</div>'
+            f'<h3 class="h-sm">{esc(T(key))}</h3>'
+            f'<p class="body-md">{esc(score)}</p></div>{thumbnail}</section>')
 
 
 def render() -> None:
     ss = st.session_state
     app_bar(1)
+    if ss.answers.get("C01") != "tomato":
+        heading(T("disease_title"), T("photo_scope"), "h-lg")
+        stepper(1)
+        dock(skip=False, on_action=lambda action: state.navigate("context" if action == "back" else "watering"))
+        return
     heading(T("disease_title"), T("disease_sub"), "h-lg")
     stepper(1)
 
     if ss.photo:
         meta = ss.photo_meta or {}
-        try:
-            st.image(ss.photo, width="stretch")
-        except Exception:
-            banner(T("invalid_image"), "err")
+        if not ss.disease_result:
+            try:
+                st.image(ss.photo, width="stretch")
+            except Exception:
+                banner(T("invalid_image"), "err")
         st.markdown(
             f'<div class="row"><div><div class="t-sm" style="margin:0">{esc(T("photo_selected"))}</div>'
             f'<div class="mono">{esc(meta.get("name", ""))} · {esc(_size(meta.get("size", len(ss.photo))))}</div></div>'
@@ -166,8 +167,7 @@ def render() -> None:
         if ss.disease_error:
             banner(_error_message(ss.disease_error), "err")
         elif ss.disease_result:
-            banner(T("disease_ready"), "ok")
-            _render_prediction(ss.disease_result)
+            render_photo_result(ss.disease_result, ss.photo)
         else:
             st.markdown(f'<p class="body-md">{esc(T("staged_msg"))}</p>', unsafe_allow_html=True)
     else:
@@ -194,21 +194,14 @@ def render() -> None:
         if "photo" in ss.errors:
             banner(T("photo_required"), "err")
 
-    p = dock()
-    if p["back"]:
-        state.go("context")
-    if p["skip"]:
-        ss.skipped.add("disease")
-        ss.errors.discard("photo")
-        state.go("watering")
-    if p["next"]:
-        if not ss.photo:
-            ss.errors = {"photo"}
-            st.rerun()
-        if not ss.disease_result:
-            ss.errors = {"photo"}
+    dock(on_action=_navigate)
+
+
+def _navigate(action):
+    ss = st.session_state
+    if action == "next" and not (ss.photo and ss.disease_result):
+        ss.errors = {"photo"}
+        if ss.photo:
             ss.disease_error = ss.disease_error or "prediction_required"
-            st.rerun()
-        ss.skipped.discard("disease")
-        ss.errors.discard("photo")
-        state.go("watering")
+        return
+    state.advance_check("disease", action)

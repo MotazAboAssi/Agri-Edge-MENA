@@ -22,6 +22,13 @@ def _mock_watering_ok(*a, **k):
 def _run_lang(lang, monkeypatch=None):
     if monkeypatch:
         monkeypatch.setattr(api, "assess_watering", _mock_watering_ok)
+        def nutrient_response(answers):
+            assert answers["C02"] == "hydroponic_soilless"
+            assert answers["N14"] == "dry"
+            return {"result": {"status_id": "NR01", "title": "Check observations",
+                               "title_ar": "تحقق من الملاحظات", "next_step": "Check soil",
+                               "next_step_ar": "تحقق من التربة"}}
+        monkeypatch.setattr(api, "assess_nutrients", nutrient_response)
     at = AppTest.from_file(str(APP), default_timeout=30).run()
     assert not at.exception, at.exception
     if lang == "ar":
@@ -65,10 +72,9 @@ def _run_lang(lang, monkeypatch=None):
     _click(at, "dock_submit")
     assert at.session_state.page == "results", at.session_state.page
     assert not at.exception, at.exception
-    # scenario switcher
-    sel = at.selectbox[0]
-    sel.set_value("excess").run()
-    assert not at.exception
+    html = " ".join(m.proto.body for m in at.get("html"))
+    assert "NR01" not in html
+    assert "Check observations" in html or "تحقق من الملاحظات" in html
 
 
 def test_flow_en(monkeypatch):
@@ -83,6 +89,7 @@ def test_photo_state():
     """Disease page with a staged photo shows filename/size, staged chip and message."""
     at = AppTest.from_file(str(APP), default_timeout=30).run()
     at.session_state["page"] = "disease"
+    at.session_state["answers"] = {"C01": "tomato"}
     at.session_state["photo"] = ASSET.read_bytes()
     at.session_state["photo_meta"] = {"name": "tomato_leaf_sample.jpg", "size": 1887437}
     at.run()

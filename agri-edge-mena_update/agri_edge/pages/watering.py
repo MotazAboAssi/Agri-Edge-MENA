@@ -47,7 +47,9 @@ def render() -> None:
             clear("W07")
         ask("W08")
 
-    with st.expander(f'{T("addl")} · {T("optional")}'):
+    revisit_extra = ss.get("revisit", set()).intersection([*ADDL, "W14"])
+    with st.expander(f'{T("addl")} · {T("optional")}', key="watering_extra",
+                     expanded=bool(revisit_extra), on_change="rerun"):
         st.markdown(f'<p class="body-md">{esc(T("addl_sub"))}</p>', unsafe_allow_html=True)
         # W14 only when root zone is dry AND last irrigation was recent (canonical backend visibility)
         if A.get("W01") == "dry" and A.get("W06") in ("24h", "1_2d"):
@@ -59,12 +61,4 @@ def render() -> None:
 
     st.markdown(f'<p class="body-sm">{esc(T("local_note"))}</p>', unsafe_allow_html=True)
 
-    p = dock()
-    if p["back"]:
-        state.go("disease")
-    if p["skip"]:
-        ss.skipped.add("watering")
-        state.go("nutrient")
-    if p["next"]:
-        ss.skipped.discard("watering")
-        state.go("nutrient")
+    dock(on_action=lambda action: state.advance_check("watering", action))

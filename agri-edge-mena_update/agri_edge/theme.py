@@ -118,6 +118,8 @@ html, body, .stApp, [data-testid="stAppViewContainer"]{ background:var(--bg) !im
 [data-testid="stExpander"] summary{ min-height:52px; font-weight:600; }
 .q-block{ margin-top:6px; }
 img{ border-radius:12px; }
+.leaf-result{ display:flex; align-items:center; justify-content:space-between; gap:16px; }
+.leaf-result .leaf-thumbnail{ width:clamp(64px,18vw,88px); height:clamp(64px,18vw,88px); object-fit:contain; background:var(--surface-low); flex:none; }
 """
 
 

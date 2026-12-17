@@ -165,10 +165,10 @@ def test_disease_page_real_prediction_success(monkeypatch):
     _click(at, "run_predict")
     assert not at.exception, at.exception
     assert at.session_state.disease_result["class_name"] == "Late Blight"
-    html = " ".join(m.value for m in at.markdown)
+    html = " ".join(m.proto.body for m in at.get("html"))
     assert "Late Blight" in html
-    assert "98.77%" in html
-    assert "YOLO26n-cls" in html
+    assert "Classification confidence: 98.8%" in html
+    assert "YOLO26n-cls" not in html
     _click(at, "dock_next")
     assert at.session_state.page == "watering"
 
@@ -184,9 +184,9 @@ def test_disease_page_renders_all_three_classes(monkeypatch):
         at.run()
         _click(at, "run_predict")
         assert not at.exception, at.exception
-        html = " ".join(m.value for m in at.markdown)
+        html = " ".join(m.proto.body for m in at.get("html"))
         assert name in html
-        assert "Healthy" in html and "Leaf Mold" in html and "Late Blight" in html
+        assert "88.0%" in html
 
 
 def test_disease_page_handles_api_error_and_retry(monkeypatch):

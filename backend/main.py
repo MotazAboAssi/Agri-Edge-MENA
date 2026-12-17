@@ -7,6 +7,7 @@ import torch
 from fastapi import FastAPI, File, HTTPException, UploadFile
 from PIL import Image, UnidentifiedImageError
 
+from backend.nutrients_api import router as nutrients_router
 from backend.watering_api import router as watering_router
 from vision.dataset import CLASS_NAMES, build_transforms
 from vision.yolo_train import YOLOClassifier
@@ -79,6 +80,8 @@ app = FastAPI(
     lifespan=lifespan
 )
 
+
+app.include_router(nutrients_router)
 app.include_router(watering_router)
 
 
@@ -88,7 +91,7 @@ def home():
         "message": "Agri-Edge MENA Vision + Knowledge API",
         "model": "YOLO26n-cls",
         "run": "run_02",
-        "endpoints": ["/health", "/predict", "/assessments/watering", "/assessments/watering/questions"]
+        "endpoints": ["/health", "/predict", "/assessments/watering", "/assessments/watering/questions", "/assessments/nutrients", "/assessments/nutrients/questions"]
     }
 
 
